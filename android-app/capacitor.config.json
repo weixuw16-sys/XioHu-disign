@@ -1,22 +1,22 @@
 {
   "appId": "com.xiohu.littleuniverse",
-  "appName": "我们的小小宇宙",
+  "appName": "圣诞小宇宙",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#fffafd"
+    "backgroundColor": "#f8fbf8"
   },
   "plugins": {
     "StatusBar": {
       "style": "LIGHT",
-      "backgroundColor": "#fff7fb"
+      "backgroundColor": "#f5fbf7"
     },
     "SplashScreen": {
       "launchShowDuration": 1200,
-      "backgroundColor": "#fff7fb",
+      "backgroundColor": "#f5fbf7",
       "showSpinner": false
     },
     "PushNotifications": {

@@ -1629,6 +1629,72 @@ body[data-couple-app="true"] .wake-main {
     margin-top: 28px;
 }
 
+body.christmas-page {
+    --deep-pink: #236449;
+    --pink: #b94a55;
+    --ink: #354b40;
+    background:
+        radial-gradient(ellipse at 12% 18%, rgba(226, 242, 231, .82), transparent 28rem),
+        radial-gradient(ellipse at 88% 78%, rgba(255, 232, 214, .72), transparent 30rem),
+        #f8fbf8;
+}
+
+.christmas-page .brand-heart {
+    background: linear-gradient(145deg, #e1f1e5, #fff0e7);
+    color: #b94a55;
+}
+
+.christmas-page .setup-heading h1 span,
+.christmas-page .couple-heading h1 span {
+    color: #b94a55;
+}
+
+.christmas-page .setup-heading > p:last-child,
+.christmas-page .setup-panel > p,
+.christmas-page .setup-panel label {
+    color: #6d8073;
+}
+
+.christmas-page .role-switch,
+.christmas-page .setup-panel,
+.christmas-page .countdown-card,
+.christmas-page .system-card {
+    border-color: #e0ebe2;
+}
+
+.christmas-page .role-option.active {
+    background: linear-gradient(130deg, #e6f3e8, #fff0e8);
+    color: #236449;
+    box-shadow: 0 2px 9px rgba(35, 100, 73, .1);
+}
+
+.christmas-page .primary-link {
+    background: linear-gradient(135deg, #2e7956, #a83e4b);
+    box-shadow: 0 4px 12px rgba(35, 100, 73, .18);
+}
+
+.christmas-page .primary-link:hover {
+    box-shadow: 0 6px 16px rgba(35, 100, 73, .24);
+}
+
+.christmas-page .setup-panel input:focus {
+    border-color: #84ad90;
+    box-shadow: 0 0 0 3px rgba(76, 136, 91, .12);
+}
+
+.christmas-page .setup-status,
+.christmas-page .connection-status,
+.christmas-page .countdown-label {
+    color: #527a61;
+}
+
+.pairing-hint {
+    margin: -2px 0 4px;
+    color: #87958a;
+    font-size: 10px;
+    line-height: 1.65;
+}
+
 @media (max-width: 600px) {
     .couple-main {
         width: calc(100% - 28px);

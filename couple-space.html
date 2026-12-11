@@ -3,22 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#fff7fb">
+    <meta name="theme-color" content="#f5fbf7">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="小小宇宙">
+    <meta name="apple-mobile-web-app-title" content="圣诞小宇宙">
     <meta name="description" content="两个人的专属小空间：互相传递想念、收藏日常、一起玩小游戏。">
-    <title>我们的专属空间</title>
+    <title>圣诞快乐 · 我们的小小宇宙</title>
     <link rel="manifest" href="./love-app.webmanifest">
     <link rel="icon" href="./icons/love-app-icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/love-app-icon-180.png">
     <link rel="stylesheet" href="./css/love.css">
 </head>
-<body class="love-page couple-space-page">
+<body class="love-page couple-space-page christmas-page">
     <canvas class="particle-layer" id="particleLayer" aria-hidden="true"></canvas>
     <header class="love-nav">
         <a class="love-brand" href="./couple-space.html">
-            <span class="brand-heart" aria-hidden="true">♥</span>
+            <span class="brand-heart" aria-hidden="true">❄</span>
             <span>我们的小小宇宙</span>
         </a>
         <span class="member-role" id="memberRole">我们的专属空间</span>
@@ -26,45 +26,31 @@
 
     <main class="couple-main">
         <section class="couple-heading">
-            <p class="eyebrow">JUST FOR THE TWO OF US</p>
+            <p class="eyebrow">MERRY CHRISTMAS</p>
             <p class="member-welcome" id="memberWelcome">正在打开你们的小小宇宙…</p>
-            <h1>欢迎回到<span>小小宇宙</span></h1>
-            <section class="couple-countdowns" aria-label="我们的重要日子">
+            <h1>圣诞快乐，<span>欢迎回家</span></h1>
+            <p class="connection-status" id="connectionStatus" role="status" aria-live="polite"></p>
+            <section class="couple-countdowns christmas-countdowns" aria-label="圣诞和纪念日倒数">
+                <article class="countdown-card christmas-countdown">
+                    <span class="countdown-icon" aria-hidden="true">🎄</span>
+                    <span class="countdown-label" id="christmasLabel">距离圣诞节还有</span>
+                    <strong id="christmasDays" class="countdown-value" aria-live="polite">—</strong>
+                    <span class="countdown-caption" id="christmasDate">每年 12 月 25 日</span>
+                </article>
                 <article class="countdown-card relationship-countdown">
                     <span class="countdown-icon" aria-hidden="true">♡</span>
                     <span class="countdown-label">我们已经在一起</span>
                     <strong id="relationshipDays" class="countdown-value" aria-live="polite">—</strong>
                     <span class="countdown-caption">从 2026 年 1 月 7 日开始 ♡</span>
                 </article>
-                <article class="countdown-card valentines-countdown">
-                    <span class="countdown-icon" aria-hidden="true">✿</span>
-                    <span class="countdown-label" id="valentinesLabel">距离情人节还有</span>
-                    <strong id="valentinesDays" class="countdown-value" aria-live="polite">—</strong>
-                    <span class="countdown-caption" id="valentinesDate">每年 2 月 14 日</span>
-                </article>
             </section>
-            <p class="confession-status" id="confessionStatus" role="status" aria-live="polite"></p>
-        </section>
-
-        <section class="invite-card" id="inviteCard" aria-labelledby="invite-title" hidden>
-            <div>
-                <p class="eyebrow">YOUR PRIVATE INVITATION</p>
-                <h2 id="invite-title">把这份表白交给她</h2>
-                <p>分享配对码给她。她安装 App、输入配对码，就能打开你写的情书。</p>
-            </div>
-            <strong class="invite-code" id="homeInviteCode">---------- </strong>
-            <div class="invite-actions">
-                <button class="primary-link invite-copy" id="copyInviteButton" type="button">复制配对码</button>
-                <button class="invite-renew" id="renewInviteButton" type="button" hidden>重新准备表白</button>
-            </div>
-            <p class="invite-status" id="inviteStatus" role="status" aria-live="polite"></p>
         </section>
 
         <section class="system-section" aria-labelledby="systems-title">
             <div class="system-section-heading">
                 <div>
-                    <p class="eyebrow">YOUR DAILY LITTLE THINGS</p>
-                    <h2 id="systems-title">常用功能</h2>
+                    <p class="eyebrow">OUR CHRISTMAS MOMENTS</p>
+                    <h2 id="systems-title">一起收藏的小日子</h2>
                 </div>
                 <span>只属于你们两个人</span>
             </div>

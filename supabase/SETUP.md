@@ -112,25 +112,32 @@ the OAuth app for the repository owner before logging in.
 
 ## 8. Enable the couple Android app
 
-The couple app uses the same Supabase project for one-time invitation codes,
-confession responses, and wake-up messages. Before sharing an updated Android
-app:
+The couple app uses the same Supabase project for private-phrase pairing,
+wake-up messages, and shared memories. Before sharing an updated Android app:
 
 1. In the Supabase SQL Editor, run
    `supabase/migrations/20261016000000_create_love_couples.sql`.
 2. In the Supabase SQL Editor, also run
    `supabase/migrations/20261017000000_create_love_push_tokens.sql`.
-3. Merge the app changes to `main`, then run **Deploy portfolio manager
+3. In the Supabase SQL Editor, run
+   `supabase/migrations/20261018000000_create_love_memories.sql`. This creates
+   the shared memories table and a private media bucket (up to five files per
+   memory, 25 MiB per file).
+4. In the Supabase SQL Editor, run
+   `supabase/migrations/20261211000000_add_private_couple_phrases.sql`. This
+   enables pairing by a private phrase instead of an invitation code.
+5. Merge the app changes to `main`, then run **Deploy portfolio manager
    backend** from the repository's Actions tab. The workflow deploys the
    `couple-sync` function with JWT verification disabled because the function
    validates each device's random, private pairing token itself.
-4. Build and share the updated Android APK. The boy creates a 10-character
-   invitation code; the girl installs the app, chooses **我是女生**, and enters
-   the code to receive the confession.
+6. Install the updated Android APK on both phones. Each person chooses a
+   different role (boy/girl), enters their nickname, and uses the same private
+   phrase of 8–64 characters. Share that phrase only with each other.
 
-The Android client contains only the project's publishable key. Pairing codes
-and pairing tokens are stored as hashes by the database; push delivery tokens
-are stored in a service-role-only table. The service-role key stays in Supabase.
+The Android client contains only the project's publishable key. Pairing phrases
+and pairing tokens are stored as keyed hashes by the database; push delivery
+tokens are stored in a service-role-only table. The service-role key stays in
+Supabase.
 
 ### Enable Android push notifications
 
@@ -147,4 +154,7 @@ are stored in a service-role-only table. The service-role key stays in Supabase.
    Once both people have paired and registered their device, new wake messages
    can arrive as Android system notifications even when the app is closed.
 
-Daily photos and videos remain device-local for now.
+Daily records and their photos/videos sync between both paired phones after
+the memories and private-phrase migrations, updated function, and updated
+Android app are in place.
+Existing records saved before this update remain on their original device.
