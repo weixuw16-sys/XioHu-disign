@@ -1,15 +1,15 @@
 {
   "id": "./couple-space.html",
-  "name": "我们的小小宇宙",
-  "short_name": "小小宇宙",
-  "description": "记录我们的日常、收藏想念，一起度过每一天。",
+  "name": "圣诞快乐 · 我们的小小宇宙",
+  "short_name": "圣诞小宇宙",
+  "description": "只属于两个人的圣诞空间，记录日常、收藏想念。",
   "lang": "zh-CN",
   "start_url": "./couple-space.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#fffafd",
-  "theme_color": "#fff7fb",
+  "background_color": "#f8fbf8",
+  "theme_color": "#f5fbf7",
   "icons": [
     {
       "src": "./icons/love-app-icon-192.png",

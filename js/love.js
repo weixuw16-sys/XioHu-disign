@@ -87,8 +87,11 @@
     if (particleCanvas) {
         const context = particleCanvas.getContext("2d");
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const glyphs = ["♡", "✦", "·"];
-        const colors = ["rgba(221, 126, 162, 0.72)", "rgba(112, 148, 205, 0.7)", "rgba(238, 170, 193, 0.76)"];
+        const isChristmasTheme = document.body.classList.contains("christmas-page");
+        const glyphs = isChristmasTheme ? ["❄", "✦", "·"] : ["♡", "✦", "·"];
+        const colors = isChristmasTheme
+            ? ["rgba(46, 121, 86, 0.62)", "rgba(185, 74, 85, 0.58)", "rgba(255, 255, 255, 0.9)"]
+            : ["rgba(221, 126, 162, 0.72)", "rgba(112, 148, 205, 0.7)", "rgba(238, 170, 193, 0.76)"];
         let particles = [];
         let width = 0;
         let height = 0;
@@ -156,13 +159,12 @@
 
     if (window.LoveCouple?.isNative) {
         window.LoveCouple.init();
-        return;
     }
 
     const yesButton = document.getElementById("yesButton");
     const noButton = document.getElementById("noButton");
 
-    if (yesButton && noButton) {
+    if (!isNativeApp && yesButton && noButton) {
         const message = document.getElementById("pleaMessage");
         const noMessages = [
             "没关系，我可以再认真问一次嘛 ♡",
@@ -228,7 +230,7 @@
 
     const wakeForm = document.getElementById("wakeForm");
     const wakeList = document.getElementById("wakeList");
-    if (wakeForm && wakeList) {
+    if (!isNativeApp && wakeForm && wakeList) {
         const WAKE_KEY = "xiohu-love-wake-messages";
         const wakeText = document.getElementById("wakeText");
         const wakeStatus = document.getElementById("wakeStatus");

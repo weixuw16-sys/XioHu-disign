@@ -50,6 +50,18 @@ async function digest(value: string): Promise<string> {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function digestPairingPhrase(value: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(requiredEnv("SUPABASE_SERVICE_ROLE_KEY")),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
+  return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function randomString(length: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
@@ -265,11 +277,12 @@ async function sendWakePush(coupleId: string, recipientRole: "boy" | "girl", mes
 
 interface Couple {
   id: string;
-  invite_hash: string;
-  invite_expires_at: string;
-  boy_token_hash: string;
+  invite_hash: string | null;
+  invite_expires_at: string | null;
+  pairing_phrase_hash: string | null;
+  boy_token_hash: string | null;
   girl_token_hash: string | null;
-  boy_name: string;
+  boy_name: string | null;
   girl_name: string | null;
   confession: string;
   confession_status: "pending" | "accepted";
@@ -396,6 +409,83 @@ Deno.serve(async request => {
         }
       }
       throw new Error("配对码暂时无法生成，请重试。");
+    }
+
+    if (body.action === "connect-couple") {
+      if (body.role !== "boy" && body.role !== "girl") {
+        return jsonResponse({ error: "请选择男生或女生身份。" }, 400);
+      }
+      const role = body.role as "boy" | "girl";
+      const name = validateName(body.name);
+      if (typeof body.phrase !== "string") {
+        return jsonResponse({ error: "请输入你们共同的私密口令。" }, 400);
+      }
+      const phrase = body.phrase.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("zh-CN");
+      if (phrase.length < 8 || phrase.length > 64) {
+        return jsonResponse({ error: "私密口令长度需要在 8 到 64 个字符之间。" }, 400);
+      }
+
+      const phraseHash = await digestPairingPhrase(`couple-pairing:${phrase}`);
+      const findByPhrase = async () => await rest(
+        `love_couples?pairing_phrase_hash=eq.${phraseHash}&select=*&limit=1`,
+      ) as Couple[];
+      let matches = await findByPhrase();
+      const pairToken = randomString(48);
+      const tokenHash = await digest(pairToken);
+
+      if (!matches.length) {
+        try {
+          const created = await rest(
+            "love_couples?select=id",
+            {
+              method: "POST",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify({
+                invite_hash: null,
+                invite_expires_at: null,
+                pairing_phrase_hash: phraseHash,
+                boy_token_hash: role === "boy" ? tokenHash : null,
+                girl_token_hash: role === "girl" ? tokenHash : null,
+                boy_name: role === "boy" ? name : null,
+                girl_name: role === "girl" ? name : null,
+                confession: "圣诞快乐，愿我们一起收藏更多日常。",
+                paired_at: null,
+              }),
+            },
+          ) as Array<{ id: string }>;
+          return jsonResponse({ pairId: created[0].id, pairToken, role });
+        } catch (error) {
+          matches = await findByPhrase();
+          if (!matches.length) throw error;
+        }
+      }
+
+      const couple = matches[0];
+      const roleToken = role === "boy" ? couple.boy_token_hash : couple.girl_token_hash;
+      if (roleToken) {
+        return jsonResponse({
+          error: `这个口令的${role === "boy" ? "男生" : "女生"}身份已经连接。请确认两台手机选择了不同身份。`,
+        }, 409);
+      }
+      const partnerToken = role === "boy" ? couple.girl_token_hash : couple.boy_token_hash;
+      const connected = await rest(
+        `love_couples?pairing_phrase_hash=eq.${phraseHash}&${role}_token_hash=is.null&select=id`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            [`${role}_token_hash`]: tokenHash,
+            [`${role}_name`]: name,
+            paired_at: partnerToken ? new Date().toISOString() : null,
+          }),
+        },
+      ) as Array<{ id: string }>;
+      if (!connected[0]) {
+        return jsonResponse({
+          error: `这个口令的${role === "boy" ? "男生" : "女生"}身份已经连接。请确认两台手机选择了不同身份。`,
+        }, 409);
+      }
+      return jsonResponse({ pairId: connected[0].id, pairToken, role });
     }
 
     if (body.action === "join-invite") {

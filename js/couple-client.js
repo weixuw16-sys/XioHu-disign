@@ -134,23 +134,23 @@
         });
     };
 
-    const updateValentinesCountdown = () => {
-        const daysElement = document.getElementById("valentinesDays");
-        const label = document.getElementById("valentinesLabel");
-        const date = document.getElementById("valentinesDate");
+    const updateChristmasCountdown = () => {
+        const daysElement = document.getElementById("christmasDays");
+        const label = document.getElementById("christmasLabel");
+        const date = document.getElementById("christmasDate");
         if (!daysElement || !label || !date) return;
         const now = new Date();
         const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
         let year = now.getFullYear();
-        let target = Date.UTC(year, 1, 14);
+        let target = Date.UTC(year, 11, 25);
         if (today > target) {
             year += 1;
-            target = Date.UTC(year, 1, 14);
+            target = Date.UTC(year, 11, 25);
         }
         const remaining = Math.round((target - today) / 86400000);
-        daysElement.textContent = remaining === 0 ? "今天就是情人节 ♡" : `${remaining} 天`;
-        label.textContent = remaining === 0 ? "今天要一起庆祝" : "距离情人节还有";
-        date.textContent = `${year} 年 2 月 14 日`;
+        daysElement.textContent = remaining === 0 ? "就是今天 🎄" : `${remaining} 天`;
+        label.textContent = remaining === 0 ? "圣诞快乐" : "距离圣诞节还有";
+        date.textContent = `${year} 年 12 月 25 日`;
     };
 
     const getState = async () => {
@@ -160,69 +160,26 @@
 
     const routeForState = state => {
         if (currentPage() === "setup.html" || currentPage() === "index.html") {
-            navigate(session.role === "girl" && state.couple.confessionStatus === "pending"
-                ? "confession.html"
-                : "couple-space.html");
-            return;
-        }
-        if (session.role === "girl" && state.couple.confessionStatus === "pending") {
-            if (currentPage() !== "confession.html") navigate("confession.html");
-            return;
-        }
-        if (currentPage() === "confession.html") {
-            navigate(state.couple.confessionStatus === "accepted"
-                ? "confession-success.html"
-                : "couple-space.html");
-            return;
-        }
-        if (currentPage() === "confession-success.html" &&
-            state.couple.confessionStatus !== "accepted") {
+            navigate("couple-space.html");
+        } else if (currentPage() === "confession.html" || currentPage() === "confession-success.html") {
             navigate("couple-space.html");
         }
     };
 
-    const copyText = async (value, status) => {
-        try {
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(value);
-            } else {
-                const input = document.createElement("textarea");
-                input.value = value;
-                input.style.position = "fixed";
-                input.style.opacity = "0";
-                document.body.appendChild(input);
-                input.select();
-                const copied = document.execCommand("copy");
-                input.remove();
-                if (!copied) throw new Error("剪贴板不可用。");
-            }
-            setStatus(status, "配对码已复制，发给她后让她安装 App 并输入 ♡");
-        } catch (error) {
-            console.error("Could not copy the invitation code:", error);
-            setStatus(status, "复制失败，请长按配对码手动复制。");
-        }
-    };
-
     const initSetupPage = () => {
-        const boyPanel = document.getElementById("boySetupPanel");
-        const girlPanel = document.getElementById("girlSetupPanel");
-        const roleSwitch = document.querySelector(".role-switch");
-        const inviteResult = document.getElementById("createdInviteResult");
         const roleChoices = Array.from(document.querySelectorAll("[data-role-choice]"));
         const status = document.getElementById("setupStatus");
+        const form = document.getElementById("connectForm");
+        let role = "boy";
 
-        const showRole = role => {
-            const isBoy = role === "boy";
-            boyPanel.hidden = !isBoy;
-            girlPanel.hidden = isBoy;
+        const showRole = selectedRole => {
+            role = selectedRole;
             roleChoices.forEach(button => {
-                const selected = button.dataset.roleChoice === role;
+                const selected = button.dataset.roleChoice === selectedRole;
                 button.classList.toggle("active", selected);
                 button.setAttribute("aria-pressed", String(selected));
             });
-            setStatus(status, isBoy
-                ? "写好想说的话，生成配对码后分享给她。"
-                : "输入男生分享给你的 10 位配对码，就能收到表白。");
+            setStatus(status, `已选择${selectedRole === "boy" ? "男生" : "女生"}身份；请和对象使用相同的私密口令。`);
         };
 
         roleChoices.forEach(button => {
@@ -230,64 +187,25 @@
         });
         showRole("boy");
 
-        const boyForm = document.getElementById("boySetupForm");
-        boyForm?.addEventListener("submit", async event => {
+        form?.addEventListener("submit", async event => {
             event.preventDefault();
-            const submit = boyForm.querySelector("button[type=submit]");
-            const name = document.getElementById("boyName").value.trim();
-            const confession = document.getElementById("boyConfession").value.trim();
+            const submit = form.querySelector("button[type=submit]");
+            const name = document.getElementById("memberName").value.trim();
+            const phrase = document.getElementById("pairingPhrase").value.normalize("NFKC").trim();
             submit.disabled = true;
-            setStatus(status, "正在准备你们的专属配对码…");
+            setStatus(status, "正在连接你们的圣诞小宇宙…");
             try {
-                const result = await request("create-invite", { role: "boy", name, confession }, null);
+                const result = await request("connect-couple", { role, name, phrase }, null);
                 saveSession({
                     pairId: result.pairId,
                     pairToken: result.pairToken,
-                    inviteCode: result.inviteCode,
-                    inviteExpiresAt: result.inviteExpiresAt,
                     displayName: name,
                     role: result.role
                 });
                 void initializePushNotifications();
-                roleSwitch.hidden = true;
-                boyPanel.hidden = true;
-                girlPanel.hidden = true;
-                inviteResult.hidden = false;
-                document.getElementById("createdInviteCode").textContent = result.inviteCode;
-                document.getElementById("createdInviteExpiry").textContent =
-                    `配对码有效至 ${new Date(result.inviteExpiresAt).toLocaleString()}。`;
-                setStatus(status, "配对码已生成，请复制并分享给她。");
-                document.getElementById("copyCreatedInviteButton").addEventListener("click", () =>
-                    copyText(result.inviteCode, status));
-                document.getElementById("continueToHomeButton").addEventListener("click", () =>
-                    navigate("couple-space.html"));
+                navigate("couple-space.html");
             } catch (error) {
-                console.error("Could not create a couple invitation:", error);
-                setStatus(status, error.message);
-            } finally {
-                submit.disabled = false;
-            }
-        });
-
-        const girlForm = document.getElementById("girlSetupForm");
-        girlForm?.addEventListener("submit", async event => {
-            event.preventDefault();
-            const submit = girlForm.querySelector("button[type=submit]");
-            const name = document.getElementById("girlName").value.trim();
-            const code = document.getElementById("inviteCode").value.trim().toUpperCase();
-            submit.disabled = true;
-            setStatus(status, "正在打开他为你准备的表白…");
-            try {
-                const result = await request("join-invite", { role: "girl", name, code }, null);
-                saveSession({
-                    pairId: result.pairId,
-                    pairToken: result.pairToken,
-                    displayName: name,
-                    role: result.role
-                });
-                navigate("confession.html");
-            } catch (error) {
-                console.error("Could not accept the couple invitation:", error);
+                console.error("Could not connect this couple device:", error);
                 setStatus(status, error.message);
             } finally {
                 submit.disabled = false;
@@ -299,56 +217,33 @@
         const role = document.getElementById("memberRole");
         const welcome = document.getElementById("memberWelcome");
         const connection = document.getElementById("connectionStatus");
-        const invitation = document.getElementById("inviteCard");
-        const inviteCode = document.getElementById("homeInviteCode");
-        const invitationStatus = document.getElementById("inviteStatus");
-        const copyButton = document.getElementById("copyInviteButton");
-        const renewButton = document.getElementById("renewInviteButton");
-
         role.textContent = session.role === "boy" ? "男生账号" : "女生账号";
-        welcome.textContent = `你好，${session.displayName || "小可爱"} ♡`;
+        welcome.textContent = `圣诞快乐，${session.displayName || "小可爱"} 🎄`;
         updateDays();
-        updateValentinesCountdown();
+        updateChristmasCountdown();
         window.setInterval(updateDays, 60000);
-        window.setInterval(updateValentinesCountdown, 60000);
-
-        copyButton?.addEventListener("click", () =>
-            copyText(session.inviteCode || "", invitationStatus));
-        renewButton?.addEventListener("click", () => {
-            if (!window.confirm("这会重新准备一封表白和新的配对码，确定继续吗？")) return;
-            localStorage.removeItem(SESSION_KEY);
-            session = null;
-            navigate("setup.html");
-        });
+        window.setInterval(updateChristmasCountdown, 60000);
 
         const state = await getState();
-        const { couple } = state;
-        const paired = Boolean(couple.pairedAt);
-        connection.textContent = paired
-            ? `已和${session.role === "boy" ? couple.girlName : couple.boyName}配对`
-            : "正在等她加入";
-        invitation.hidden = !(session.role === "boy" && !paired);
-        if (invitation.hidden) {
-            if (session.role === "girl") {
-                connection.textContent = `已和${couple.boyName}配对`;
+        const updateConnection = couple => {
+            if (couple.pairedAt) {
+                const partnerName = session.role === "boy" ? couple.girlName : couple.boyName;
+                connection.textContent = `已和${partnerName || "对象"}连接成功 🎄`;
+                return true;
             }
-        } else {
-            inviteCode.textContent = session.inviteCode || "配对码已失效";
-            setStatus(invitationStatus, "让她安装 App 后输入配对码，即可看到你写的表白。");
-            if (new Date(session.inviteExpiresAt).getTime() <= Date.now()) {
-                inviteCode.textContent = "配对码已过期";
-                setStatus(invitationStatus, "重新生成一封表白和新的配对码，再分享给她。");
-                renewButton.hidden = false;
-            }
-        }
-
-        const status = document.getElementById("confessionStatus");
-        if (status) {
-            status.textContent = couple.confessionStatus === "accepted"
-                ? `你们已经正式确认彼此的心意，${couple.girlName} ♡`
-                : paired
-                    ? "她已经收到你的表白，等待她的回答。"
-                    : "配对后，她打开 App 就能看到你的表白。";
+            connection.textContent = `已选${session.role === "boy" ? "男生" : "女生"}身份，等待对象选择另一身份并输入相同口令。`;
+            return false;
+        };
+        if (!updateConnection(state.couple)) {
+            const pairingPoll = window.setInterval(async () => {
+                try {
+                    if (updateConnection((await getState()).couple)) {
+                        window.clearInterval(pairingPoll);
+                    }
+                } catch (error) {
+                    console.error("Could not refresh couple connection status:", error);
+                }
+            }, 10000);
         }
 
         const gameLink = document.getElementById("gamesLink");
@@ -572,10 +467,6 @@
             const state = await getState();
             routeForState(state);
             if (page === "couple-space.html") await initHomePage();
-            if (page === "confession.html") await initConfessionPage();
-            if (page === "confession-success.html") {
-                if (state.couple.confessionStatus === "accepted") updateDays();
-            }
             if (page === "wake.html") await initWakePage();
             if (page === "memories.html") {
                 setStatus(document.getElementById("memoryStatus"), "正在加载你们共同的生活记录…");

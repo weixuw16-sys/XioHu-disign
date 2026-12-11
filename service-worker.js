@@ -1,10 +1,11 @@
-const CACHE_NAME = "xiohu-works-v8";
+const CACHE_NAME = "xiohu-works-v9";
 const APP_SHELL = [
     "./admin.html",
     "./css/admin.css",
     "./js/admin.js",
     "./data/works.json",
     "./manifest.webmanifest",
+    "./setup.html",
     "./couple-space.html",
     "./confession.html",
     "./confession-success.html",
@@ -13,6 +14,7 @@ const APP_SHELL = [
     "./games.html",
     "./css/love.css",
     "./js/love.js",
+    "./js/couple-client.js",
     "./love-app.webmanifest",
     "./icons/love-app-icon.svg",
     "./icons/love-app-icon-180.png",
@@ -23,6 +25,7 @@ const APP_SHELL = [
     "./icons/apple-touch-icon.png"
 ];
 const LOVE_PAGES = [
+    "./setup.html",
     "./couple-space.html",
     "./confession.html",
     "./confession-success.html",
