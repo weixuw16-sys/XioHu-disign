@@ -1,4 +1,4 @@
-const CACHE_NAME = "xiohu-works-v8";
+const CACHE_NAME = "xiohu-works-v9";
 const APP_SHELL = [
     "./admin.html",
     "./css/admin.css",
@@ -11,6 +11,19 @@ const APP_SHELL = [
     "./wake.html",
     "./memories.html",
     "./games.html",
+    "./css/bobo.css",
+    "./js/bobo/mesh-01.js",
+    "./js/bobo/mesh-02.js",
+    "./js/bobo/mesh-03.js",
+    "./js/bobo/mesh-04.js",
+    "./js/bobo/mesh-05.js",
+    "./js/bobo/mesh-06.js",
+    "./js/bobo/mesh-07.js",
+    "./js/bobo/mesh-08.js",
+    "./js/bobo/mesh-09.js",
+    "./js/bobo/mesh-10.js",
+    "./js/bobo/mesh-11.js",
+    "./js/bobo/game.js",
     "./css/love.css",
     "./js/love.js",
     "./love-app.webmanifest",
