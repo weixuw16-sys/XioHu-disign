@@ -336,3 +336,37 @@ h3:before{content:"✿";color:#e87991;padding-right:5px}
 @media(max-width:349px){.top .date{min-width:83px}.goal{font-size:11px}.tools{gap:8px}.top .roomBtn{font-size:11px}}
 @media(prefers-reduced-motion:no-preference){.tools button:active,.dock button:active,.round:active{transform:scale(1.045,.924)}.tools button,.dock button,.round{transition:transform .18s cubic-bezier(.36,1.75,.58,1),filter .12s}}
 #progressCode{width:100%;user-select:text;font:14px/1.5 monospace;border:2px solid #f0cdcd;border-radius:15px;padding:12px;color:#604353;resize:none}
+
+.memoryRow,.keys,.stampGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0 9px}
+.memoryRow button,.keys button,.seal{padding:4px 1px;font-size:13px;font-weight:750;min-height:44px;border:2px solid #fffdf9;background:#ffe2ea;color:#963753;box-shadow:0 2px #edaebc}
+.memoryRow button b{font-size:16px}
+.memoryRow button:nth-child(2),.keys button.n1,.phrase .n1{background:#cdf4ed;box-shadow:0 2px #84cfbe;color:#156b65}
+.memoryRow button:last-child,.keys button.n2,.phrase .n2{background:#ffecbb;color:#87511e;box-shadow:0 2px #efc482}
+.keys button{height:70px;font-size:21px}
+.keys button small{font-size:10px;color:inherit}
+.stampGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.seal{background:#f2eeed;color:#765e69;border:1px dashed #c9b8bc;box-shadow:none;font-size:12px;min-height:83px}
+.seal b{display:block;font:bold 25px/1.1 system-ui;color:#ab969c}
+.seal small{font-size:10px}
+.seal.earned{border:1px dashed #df92a6;background:#ffe5e3;color:#813759;box-shadow:0 2px #f6babe}
+.seal.earned:nth-child(even){background:#fff2ca;border-color:#edbc64;box-shadow:0 2px #e4bc7e}
+.seal.earned b{color:#e34372}
+.phrase,.drops{display:flex;gap:12px;align-items:center;justify-content:center;padding:14px 5px}
+.phrase i,.drops i{display:grid;place-items:center;border-radius:50%;width:44px;height:44px;background:#ffe0ed;color:#a4385d;font-size:18px;font-weight:800;font-style:normal}
+.phrase i.yes{outline:3px solid #60b49b;outline-offset:2px}
+.drops i{width:32px;height:32px;background:#f6e5e3;border:2px dashed #deb3b3}
+.drops .burst{color:#cb5f1d;background:#ffe07f;border:none}
+#popDeck{position:fixed;inset:calc(var(--top) + 40px) 0 48%;pointer-events:none}
+#popDeck .pearl{--pop:#fc92b9;position:absolute;pointer-events:auto;width:clamp(51px,16vw,76px);height:clamp(51px,16vw,76px);min-height:0;padding:0;border-radius:50%;border:2px solid #fffcf7;box-shadow:inset 1px -7px 11px var(--pop),inset -1px 2px 10px #ffffff,0 5px 7px #26153930;background:radial-gradient(ellipse at 28% 25%,#fff 5%,transparent 11%),radial-gradient(ellipse at 42% 15%,#fff 3%,transparent 6%),radial-gradient(circle,#ffffff50 22%,var(--pop));transform:translate(-50%,-50%)}
+#popDeck .color1{--pop:#ffcf68}
+#popDeck .color2{--pop:#92eeea}
+#popDeck .color3{--pop:#cfadff}
+#popDeck .color4{--pop:#9eea9a}
+@media(prefers-reduced-motion:no-preference){#popDeck .pearl{animation:floatPearl 3.5s ease-in-out infinite alternate}}
+@keyframes floatPearl{to{transform:translate(-50%,-25%) scale(.92)}}
+.dropSpark{position:fixed;color:#fff18e;font-size:25px;text-shadow:0 1px 3px #c66232}
+@media(max-height:510px) and (orientation:landscape){#popDeck{right:44%;bottom:8%}.keys button{height:54px}}
+@media(max-width:354px){.memoryRow button,.seal{font-size:11px}.stampGrid{gap:3px}.roomLabel{font-size:11px;padding-inline:6px}}
+.stampGrid button.seal,.keys button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;line-height:1.15}
+.seal small{white-space:nowrap}
+@media(max-height:510px) and (orientation:landscape){#popDeck .pearl{width:clamp(44px,9vw,65px);height:clamp(44px,9vw,65px)}}

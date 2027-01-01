@@ -29,6 +29,25 @@ function canFit(s,o,skip=-1){
 const int=(n,l,h)=>Number.isInteger(n)&&n>=l&&n<=h;
 function must(v,n='操作无效'){if(!v)throw Error(n)}
 function cleanName(n){must(typeof n==='string'&&n.trim().length>0&&n.trim().length<=10&&!/[<>\x00-\x1f]/.test(n),'名字需要 1 到 10 个字');return n.trim()}
+// First shared memory of each activity stays with this resident across days.
+const memoryKinds=['pet','kiss','tickle','spin','cuddle','duet','echo','pop'];
+const signature=['spin','pop','tickle','echo','cuddle','kiss'];
+const memoryTitles=['掌心暖暖','啵一个','笑到打滚','旋转跳跃','抱紧一点','最佳拍档','合拍小调','泡泡猎手'];
+function remember(p,kind,day){
+ const k=memoryKinds.indexOf(kind);
+ if(k<0||p.stamps?.[k])return '';
+ p.stamps??=Array(memoryKinds.length).fill(0);p.stamps[k]=day;
+ if(p.stamps.every(Boolean)){p.garland=true;return ' · 集齐啦，获得星花冠！'}
+ return ' · 新贴纸「'+memoryTitles[k]+'」'
+}
+const petLines=[
+ ['掌心里有一座小山，我爬到顶啦！','趴一会儿，出发前抱紧我。'],
+ ['你的手心有花香！','再轻一点，芽芽刚睡着。'],
+ ['唔，闻起来像刚烤好的面包。','你的手比布丁还要软！'],
+ ['刚才梦见你在给月亮梳头。','再摸一下，梦就接上了。'],
+ ['再摸摸我，好舒服呀！','把另一边也摸一摸嘛。'],
+ ['咦，你的指纹像小小的迷宫！','这次我猜是左手！']
+];
 function pet(i,name,trait=0,body=palette[i%6]){
  return {name,trait,body,hat:i%2?3:1,face:0,neck:i%2?2:1,dye:palette[(i+4)%6],wall:palette[(i+4)%6],bed:palette[i%6],furn:i%3,rug:0,food:64,joy:72,love:0,age:0,x:i%2?1:-2,z:i<2?0:2,marks:[],talk:-1,friend:-1}
 }
@@ -54,8 +73,9 @@ function check(s){
  must(['bonus','festival','dew','pair','story'].every(k=>typeof s[k]==='boolean'));checkClock(s);
  must(Array.isArray(s.pets)&&int(s.pets.length,1,10));checkFriends(s);
  for(let p of s.pets){
+  must((p.stamps==null||arr(p.stamps,8,v=>int(v,0,s.day)))&&(p.garland==null||typeof p.garland==='boolean'&&(!p.garland||p.stamps?.every(Boolean))));
   must((p.napUntil==null||int(p.napUntil,0,1e14))&&(p.visitSeed==null||int(p.visitSeed,0,4294967295))&&cleanName(p.name)&&inside(p.x,p.z)&&int(p.trait,0,5)&&[p.body,p.wall,p.dye,p.bed].every(color)&&int(p.hat,0,6)&&int(p.face,0,2)&&int(p.neck,0,2)&&int(p.furn,0,furn.length-1)&&int(p.rug,0,2));
-  must(int(p.food,0,100)&&int(p.joy,0,100)&&int(p.love,0,1e8)&&int(p.age,0,1e7)&&Array.isArray(p.marks)&&p.marks.length<80&&p.marks.every(n=>typeof n==='string')&&int(p.friend,-1,s.pets.length-1)&&int(p.talk,-1,1))
+  must(int(p.food,0,100)&&int(p.joy,0,100)&&int(p.love,0,1e8)&&int(p.age,0,1e7)&&Array.isArray(p.marks)&&p.marks.length<128&&p.marks.every(n=>typeof n==='string')&&int(p.friend,-1,s.pets.length-1)&&int(p.talk,-1,1))
  }
  let test={...s,items:[]};must(Array.isArray(s.items)&&s.items.length<=450);
  for(let o of s.items){
@@ -118,25 +138,46 @@ function apply(s,a,who,paired){
   s.pets.push(little);msg=little.name+' 破壳了，快给它盖个家吧！';work=true;break;
  case 'dress':
   must(p&&int(a.hat,0,6)&&int(a.face,0,2)&&int(a.neck,0,2)&&color(a.body)&&color(a.dye));
+  if(a.garland===false)p.garland=false;
   Object.assign(p,{name:cleanName(a.name),hat:a.hat,face:a.face,neck:a.neck,body:a.body,dye:a.dye});mark('dress',2);msg=p.name+' 换好衣服了！';effect='heart';break;
  case 'decor':
   must(p&&homeOf(s,a.i)&&color(a.wall)&&color(a.bed)&&int(a.furn,0,furn.length-1)&&int(a.rug,0,2));
   Object.assign(p,{wall:a.wall,bed:a.bed,furn:a.furn,rug:a.rug});mark('decor',2);msg=p.name+' 的小家布置好了';break;
- case 'together':[msg,work]=goTogether(s,a.i,j);break;
+ case 'together':[msg,work]=goTogether(s,a.i,j);{
+  const first=remember(p,'duet',s.day),second=remember(s.pets[j],'duet',s.day);
+  if(first||second)msg+=first||second
+ }break;
+ case 'garland':must(p?.stamps?.every(Boolean));p.garland=!p.garland;msg=p.garland?'戴好星花冠啦！':'收好星花冠啦。';break;
  case 'spot':must(p&&at(s,a.x,a.z),'请选陆地');p.x=a.x;p.z=a.z;delete s.meeting;msg=p.name+' 会在这里玩';break;
  case 'care':
   must(p);effect='heart';
+  if(a.kind!=='nap'&&p.marks.includes('nap')){p.marks=p.marks.filter(x=>x!=='nap');delete p.napUntil}
   if(a.kind==='feed'){
    must(int(j,0,8)&&s.bag[j]>0,'背包里没有这种食物');must(p.food<100,'已经吃饱了，留到明天吧');
    s.bag[j]--;let fav=j===p.trait||j===7;p.food=min(100,p.food+(j>6?48:27));p.joy=min(100,p.joy+(fav?20:7));p.love+=fav?6:3;work=true;
    msg=fav?'哇！是我最爱的'+names[j]+'，分你一口！':'咕噜，肚子暖暖的。'
-  }else if(a.kind==='pet'){p.joy=min(100,p.joy+8);msg=mark('pet'+who,3)?'再摸摸我，好舒服呀！ 亲密 +3':'噗噜……我喜欢你的手心。'}
+  }else if(a.kind==='pet'){p.joy=min(100,p.joy+8);let fresh=mark('pet'+who,3);msg=petLines[p.trait][fresh?0:1]+(fresh?' 亲密 +3':'')}
+  else if(['kiss','spin','tickle','cuddle','echo','pop'].includes(a.kind)){
+   let k=a.kind,extra=k===signature[p.trait],n=(k==='echo'||k==='pop'?4:2)+(extra?1:0);
+   const words={
+    kiss:['啵！还给你一颗小爱心。','我的脸颊热乎乎的。'],
+    spin:['落地成功！看我转得快不快？','哎呀，小星星也跟着转起来了！'],
+    tickle:['哈哈哈！肚皮好痒呀。','嘘……噗哈哈，忍不住啦！'],
+    cuddle:['让我再靠一会儿，好吗？','听到了，扑通、扑通，是你的心跳！'],
+    echo:['这首歌只有我们会唱！','下次换你唱第一句吧。'],
+    pop:['五颗泡泡全接住啦！','最后那颗里面藏着一片彩虹。']
+   };
+   const first=mark(k+who,n);
+   p.joy=min(100,p.joy+(extra?14:8));
+   msg=(extra&&first?'最喜欢啦！':words[k][first?0:1])+(first?' 亲密 +'+n:'')
+  }
   else if(a.kind==='bath'){p.joy=min(100,p.joy+10);mark('bath',3);msg='香喷喷！泡泡飞到鼻尖上啦。';effect='water'}
   else if(a.kind==='play'){p.joy=min(100,p.joy+18);mark('play'+who,4);msg='接到啦！下次换我丢给你。'}
   else if(a.kind==='talk'){must(int(j,0,1));p.talk=j;mark('talk'+who,3);msg=conversation(p)[3+j];p.joy=min(100,p.joy+4)}
   else if(a.kind==='visit'){must(int(j,0,s.pets.length-1)&&j!==a.i&&homeOf(s,a.i),'先给它盖个家吧');p.friend=j;p.visitSeed=floor(Math.random()*4294967296);mark('visit',3);if(!s.pets[j].marks.includes('guest')){s.pets[j].love+=2;s.pets[j].marks.push('guest')}msg=s.pets[j].name+' 来串门了！'}
   else if(a.kind==='nap'){must(homeOf(s,a.i),'需要先有自己的小屋');p.joy=min(100,p.joy+10);mark('nap',2);if(!p.marks.includes('nap'))p.marks.push('nap');p.napUntil=Date.now()+120000;msg='在小床上眯两分钟。'}
   else throw Error('请选择互动');
+  msg+=remember(p,a.kind,s.day);
   break;
  case 'build':{
   must(s.items.length<450||o,'岛上物件已满');if(a.uid)must(o&&o.x===a.ox&&o.z===a.oz,'物品刚被移动，请重新选择');
@@ -409,7 +450,7 @@ function syncTime(sent,stamp){
  else if(lag<360)clockCorrection+=(difference-clockCorrection)*.18;
  clockSampled=true
 }
-const games=['说悄悄话','抛接球','双人舞','贴贴','合唱','玩发条鸭'];
+const games=['说悄悄话','抛接球','双人舞','贴贴','合唱','玩发条鸭','吹泡泡','学对方','互赠星星'];
 const bondKey=(i,j)=>min(i,j)*10+max(i,j);
 const closeness=(s,i,j)=>s.bonds?.[bondKey(i,j)]||0;
 const bondStage=n=>n>=24?'形影不离':n>=12?'好朋友':n>=4?'玩伴':'新朋友';
@@ -442,7 +483,7 @@ const whispers=[
  ['可以再陪我一小会儿吗？','当然，等第一颗星星出来吧。','那我就靠着你啦。'],
  ['我刚才听见大海在说话。','它说了什么呀？','它说，明天也一起玩吧！']
 ];
-const banter=[[],['看球，接好啦！','接住了，传回去！','哇，比上次还高！'],['一二，往左跳！','三四，换一边！','咦，我们跳得一模一样！'],['可以抱抱吗？','当然啦，靠过来吧。','和你在一起，真暖和。'],['听听我刚编的小曲！','啦啦啦，我来唱高音。','连海浪也在打拍子。'],['小鸭子，向前走！','它绕着我们跑了一圈！','再给它拧一拧发条吧。']];
+const banter=[[],['看球，接好啦！','接住了，传回去！','哇，比上次还高！'],['一二，往左跳！','三四，换一边！','咦，我们跳得一模一样！'],['可以抱抱吗？','当然啦，靠过来吧。','和你在一起，真暖和。'],['听听我刚编的小曲！','啦啦啦，我来唱高音。','连海浪也在打拍子。'],['小鸭子，向前走！','它绕着我们跑了一圈！','再给它拧一拧发条吧。'],['看，我吹了一颗小月亮！','呼——接住！','啪！落在我鼻尖上啦。'],['来，学我的样子！','左一下，右一下？','你怎么连打哈欠都学会了！'],['我捡到一颗星星。','一起许愿吧。','希望明天也能遇见你。']];
 function words(s,i,j,mode,phase){
  const lines=mode?banter[mode]:whispers[s.pets[i].trait];
  let k=floor(mod(phase,7.5)/2.5);
@@ -452,6 +493,7 @@ function feeling(p,i,t){
  if(p.marks.includes('nap'))return 'doze';
  if(p.food<=20||p.joy<28)return 'cry';
  if(p.food<40||p.joy<48)return 'pout';
+ if(mod(t+i*3,18)>16.4)return ['proud','curious','giggle','yawn','kiss','curious'][p.trait];
  let beat=mod(t*.89+i*1.933,5.7);
  if(beat<.185)return 'blink';
  if(beat>4.86)return ['wink','bashful','spark','wow','adore','laugh'][p.trait];
@@ -461,9 +503,15 @@ function feeling(p,i,t){
 function responseFace(p,i,t,r){
  if(!r||r.i!==i)return '';
  let age=t-r.start;if(age<0||age>2.9)return '';
+ if(r.kind==='tickle')return age<.24?'squint':age<1.9?(sin(age*15)>-.5?'giggle':'laugh'):'wink';
+ if(r.kind==='cuddle')return age<.35?'curious':age<2?'bashful':'adore';
+ if(r.kind==='kiss')return age<.42?'wow':age<1.82?'kiss':'bashful';
+ if(r.kind==='spin')return age<.75?'proud':age<2.14?'dizzy':'giggle';
+ if(r.kind==='echo')return age<1.8?(sin(age*9)>0?'tune':'laugh'):'proud';
+ if(r.kind==='pop')return age<.48?'wow':age<1.52?'giggle':'proud';
  if(r.kind==='feed')return age<.23?'eager':age<1.36?'munch':loves(p,r.j)?'adore':'laugh';
- if(r.kind==='talk')return age<.65?'wow':r.j?'wink':'spark';
- if(r.kind==='bath')return age<.74?'wow':'blink';
+ if(r.kind==='talk')return age<.65?'curious':r.j?'wink':'proud';
+ if(r.kind==='bath')return age<.55?'wow':age<1.32?'squint':'proud';
  if(r.kind==='pet')return age<.43?'blink':age<1.79?'bashful':'adore';
  if(r.kind==='play')return age<.72?'spark':'laugh';
  if(r.kind==='visit')return 'adore';
@@ -496,11 +544,33 @@ function duetPose(mode,t,index){
  }else if(mode===5){
   twist=.28*sin(t*3);y+=.138*max(0,cos(t*3+PI*index));expression=sin(t*3+PI*index)>.1?'wow':'spark'
  }
+ if(mode===6){
+  let phase=mod(t+index*1.5,3);
+  expression=phase<.64?'kiss':phase<1.86?'curious':phase<2.26?'squint':'giggle';
+  lean=.28*max(0,cos(phase*2.1));b=.108*sin(phase*4.19)*motion
+ }else if(mode===7){
+  let phase=mod(t-index*.42,6);
+  expression=['proud','wink','giggle','curious','yawn','squint'][floor(phase)];
+  twist=.54*sin(phase*PI)*motion;let step=hop(phase,.183);b=step.b;y+=step.y
+ }else if(mode===8){
+  let phase=mod(t+index*2,4);
+  expression=phase<.7?'bashful':phase<2?'spark':phase<2.65?'wow':'adore';
+  lean=.31*(1+cos(phase*PI));y+=.18*max(0,sin(phase*PI))*motion
+ }
  return {y,b,expression,lean,twist:turn*twist}
 }
 function duetEffect(mode,t,a,b,s,view,i,j){
  let x=(a.x+b.x)/2,z=(a.z+b.z)/2,y=max(a.y,b.y);
- if(mode===4){
+ if(mode===6){
+  for(let n=0;n<4;n++){
+   let u=mod((t+n*.75)/3,1),f=.5+.38*cos(u*PI*2);
+   pearl(a.x+(b.x-a.x)*f,y+s*(.47+u*1.1),a.z+(b.z-a.z)*f,.14*s*sin(PI*u),view)
+  }
+ }else if(mode===8){
+  let u=.5-.5*cos(t*PI/2),v=4*u*(1-u);
+  put('starFx',a.x+(b.x-a.x)*(.25+.5*u),y+s*(.86+.52*v),a.z+(b.z-a.z)*(.25+.5*u),view,.204*s,0xffcd39,0,0,t*2);
+  for(let d of [-1,1])put('heartFx',x+.28*s*d,y+s*(1.26+.18*cos(t*4)),z,view,.1*s*v,0xff7893)
+ }else if(mode===4){
   musicNotes(S.pets[i],i,t,a,s,view);musicNotes(S.pets[j],j,t+.241,b,s,view)
  }else if(mode===5){
   let angle=Math.atan2(b.x-a.x,b.z-a.z),off=.328*s*sin(t*3);
@@ -509,7 +579,7 @@ function duetEffect(mode,t,a,b,s,view,i,j){
   let u=mod(t,1.1)/1.1,k=(floor(t/1.1)%2)?1-u:u;
   k=.16+.68*k;
   put('playBall',a.x+(b.x-a.x)*k,y+s*(.635+.779*4*u*(1-u)),a.z+(b.z-a.z)*k,view,.162*s,0,0,0,-t*4.2)
- }else if(mode===2||mode===3){
+ }else if(mode===2||mode===3||mode===7){
   for(let i=0;i<3;i++){
    let k=mod(t*.732+i*.333,1);
    put(mode===3?'heartFx':'starFx',x+s*(i-1)*.32,y+s*(.86+k*.85),z,view,.131*s*sin(k*PI),i===1?0xff815e:0,0,0,sin(i+t*3)*.27)
@@ -684,6 +754,11 @@ function drawResidents(t,pre){
    let partner=nearCompanion(i,...(gesture.pointer||[gesture.u,gesture.v]),poses);
    if(partner>=0)ring(poses[partner].x,poses[partner].z,.643)
   }
+  const style=motionFor(i,t);
+  if(held!==i){
+   v.a+=style.a;v.y+=style.y;v.b+=style.b;v.lean+=style.lean;
+   if(!pre)replyArt(style,v.x,v.y,v.z,grow(p),t)
+  }
   shadow(v.x,v.z,.5*grow(p)*(1-.432*v.y));
   if(held!==i&&!pre)hobbyProps(p,v,i);
   let expression=responseFace(p,i,t,responsePose)||v.face;
@@ -725,7 +800,7 @@ function nearCompanion(i,x,y,poses=actorsAt(S,islandNow()).poses){
  return best
 }
 
-const hobbies={sing:'哼着小曲',duck:'追着发条鸭跑',spinner:'玩彩色陀螺',book:'翻看绘本',angling:'在岸边钓鱼',wander:'散步',nap:'打盹',rest:'看风景'};
+const hobbies={bubble:'吹彩虹泡泡',fluttering:'追小蝴蝶',stretch:'伸懒腰',sing:'哼着小曲',duck:'追着发条鸭跑',spinner:'玩彩色陀螺',book:'翻看绘本',angling:'在岸边钓鱼',wander:'散步',nap:'打盹',rest:'看风景'};
 function bankPath(s,start,map,taken,rand){
  const q=[[start]],seen=new Set([start]);
  let choices=[];
@@ -742,7 +817,7 @@ function bankPath(s,start,map,taken,rand){
 }
 function soloPlan(s,n,i,map,taken,rand){
  // All plans are drawn from the same host seed. A player camera cannot affect a choice.
- const pastimes=['sing','duck','spinner','book','angling','wander'];
+ const pastimes=['sing','duck','spinner','book','angling','wander','bubble','fluttering','stretch'];
  let activity=pastimes[floor(rand()*pastimes.length)];
  if(activity==='angling'){
   const bank=bankPath(s,n,map,taken,rand);
@@ -784,6 +859,9 @@ function soloPose(v,plan,phase,i){
  if(activity==='wander')return;
  v.a=a+.123*sin(t*1.56+i);
  if(activity==='angling'){v.a=a;v.face=mod(t,8)>5.2?'spark':'slime';v.b=.033*sin(3*t);v.y=.025+.023*max(0,sin(t*1.87))}
+ if(activity==='bubble'){v.face=mod(t,2)<.73?'kiss':'curious';v.b=.08*sin(t*PI);v.lean=.08*sin(t*2)}
+ if(activity==='fluttering'){const h=hop(.61*t,.26);v.y+=h.y;v.b+=h.b;v.a+=.85*sin(t*1.7);v.face=h.y>.12?'giggle':'curious'}
+ if(activity==='stretch'){let d=sin(t*1.9);v.b=.168*d;v.lean=.206*cos(t*1.9);v.face=d>.25?'yawn':d<-.3?'squint':'proud'}
  if(activity==='sing'){
   v.a+=.38*sin(t*2);v.y+=.106*abs(sin(t*3.49));v.b=.07*sin(t*6.98);
   v.face=sin(t*7.1)>.18?'eager':cos(t*2.19)>0?'laugh':'blink'
@@ -815,6 +893,11 @@ function musicNotes(p,i,t,v,scale,view){
 function hobbyProps(p,v,i){
  const h=v.activity,t=v.elapsed||0,a=v.a,x=v.x,z=v.z,s=grow(p);
  let [dx,dz]=rot(0,1,a);
+ if(h==='bubble')for(let k=0;k<3;k++){
+  let u=mod(t/3+k/3,1);
+  pearl(x+dx*s*(.5+.27*u)+dz*.21*sin(5*u),v.y+s*(.3+1.29*u),z+dz*s*(.5+.27*u)-dx*.21*sin(5*u),s*.137*sin(PI*u),cam.a)
+ }
+ if(h==='fluttering')put('flutter',x+dx*.71,v.y+1+.17*cos(t*3),z+dz*.71,a+PI,[.65+.27*sin(t*15),.91,.91],0xffb534,0,0,.55*sin(t*17));
  if(h==='sing')musicNotes(p,i,t,v,s,cam.a);
  if(h==='angling'){
   const handleX=x+.349*dz+.074*dx,handleZ=z-.349*dx+.074*dz;
@@ -893,13 +976,14 @@ function startPress(e){
  const {cx,cy,rx,ry,i}=touchZone;
  if(i!==pid||((e.clientX-cx)/rx)**2+((e.clientY-cy)/ry)**2>1.08)return;
  el.setPointerCapture(e.pointerId);
- squeeze={id:e.pointerId,i,start:tick,x:e.clientX,y:e.clientY,dx:0,dy:0}
+ squeeze={id:e.pointerId,i,start:tick,ux:(e.clientX-cx)/rx,uy:(e.clientY-cy)/ry,rx,ry,swipes:0,anchor:0,dir:0,x:e.clientX,y:e.clientY,dx:0,dy:0}
 }
 function endPress(e,cancel=false){
  if(!squeeze||squeeze.id!==e.pointerId)return false;
  const s=squeeze;squeeze=null;
  if(!cancel&&screen==='pet'&&pid===s.i){
-  care('pet');
+  const kind=s.swipes>=2?'tickle':s.dy<-.56*s.ry?'spin':tick-s.start>=.84&&Math.hypot(s.dx,s.dy)<.24*s.rx?'cuddle':abs(s.ux)>.4&&s.uy>-.32&&Math.hypot(s.dx,s.dy)<.23*s.rx?'kiss':'pet';
+  care(kind);
   ripple(s.i,tick,1+clamp(s.dy/300,0,.19));
   if(sound)ding(386)
  }
@@ -1100,7 +1184,7 @@ if(!gl){$('notice').hidden=false;throw Error('WebGL 2 unavailable')}
 let cam,tick=0,editing=false,screen=guest?'join':'',pid=0,selected=null,draft=null,tool='',seed=0,tab=0,brush=1,landType=1,plan=null,gridPoint=null,strokes=new Set(),previewPose=null,selectOwner=-1;
 let dragged=null,gesture=null,pointers=new Map(),pinch=null,overField=0,hands=null,sound=true,fitLook=0,importing=null,atHome=false,reply='',jump={},burst=[],animFrame=0;
 let responsePose=null;
-const roomMode=()=>['outing','buddies','pet','dress','housing','feed','talk','play','adopt','visit'].includes(screen);
+const roomMode=()=>roomGame()||['outing','buddies','pet','dress','housing','feed','talk','play','adopt','visit'].includes(screen);
 function resetCam(){
  let ratio=innerWidth/innerHeight;
  cam={x:0,z:editing?.51:.32,a:editing?-.12:-.171,b:editing?.813:.808,w:max(editing?10.3:9.87,min(27,ratio*(editing?14:12.5)))}
@@ -1111,7 +1195,8 @@ function stage(p){return grow(p)>1.2?'大团子':grow(p)>1?'少年团':'小团�
 function look(p,x,y,z,a,s,q=0,bump=0,faceModel='slime',lean=0){
  let stretch=clamp(1+bump,.655,1.365),u=s/Math.sqrt(stretch),dim=[u,s*stretch,u];
  put(faceModel,x,y,z,a,dim,p.body,q,6,lean);
- if(p.hat)put(hats[p.hat],x,y,z,a,dim,p.dye,q,8,lean);
+ starCrown(p,x,y,z,a,dim,lean,q);
+ if(p.hat&&!p.garland)put(hats[p.hat],x,y,z,a,dim,p.dye,q,8,lean);
  if(p.face)put(eyes[p.face],x,y,z,a,dim,0,q,8,lean);
  if(p.neck)put(collars[p.neck],x,y,z,a,dim,p.dye,q,8,lean)
 }
@@ -1147,7 +1232,7 @@ function focusCam(){
  let w=innerWidth,h=innerHeight;
  let wide=h<=510&&w>h;
  let span=wide?max(9.7,5.9*w/(h*.85)):max(5.25,5.9*w/(h*.49)),a=-.23,b=.674;
- let garden=!homeOf(S,pid)||['outing','feed','adopt','dress'].includes(screen);
+ let garden=roomGame()||!homeOf(S,pid)||['outing','feed','adopt','dress'].includes(screen);
  if(garden){a=0;b=.406;span=wide?max(9,4.95*w/(h*.85)):max(4.97,4.92*w/(h*.5))}
  let [x,z]=rot(wide?.22*span:0,(wide?-.13:garden?.156:.18)*h*span/w/sin(b),a);
  return {x,z,a,b,w:span}
@@ -1508,6 +1593,225 @@ function visible(x,z,r){
  return a>-pad&&a<innerWidth+pad&&b>-pad&&b<innerHeight+pad*2
 }
 
+// Small coloured ellipsoids and strokes, attached to the same deforming mesh as the jelly.
+function buildFaces(){
+ const src=db.slime,ink=0x42273e,peach=0xff7892,milk=0xfff9ed;
+ for(const id of ['giggle','kiss','dizzy','curious','yawn','tune','proud','squint']){
+  const m={id,tint:src.tint,smooth:src.smooth.slice(),v:src.v.slice(),f:[],c:[]};
+  src.c.forEach((c,k)=>{
+   let i=3*k,v=src.f[i]*3;
+   if(c===src.tint||src.v[v+1]>.553||c===0xe8faff){
+    m.f.push(src.f[i],src.f[i+1],src.f[i+2]);m.c.push(c)
+   }
+  });
+  function dot(x,y,z,w,h,d,color=ink,theta=0){
+   const n=10,r=6,a=m.v.length/3,ct=cos(theta),st=sin(theta);
+   for(let j=0;j<=r;j++)for(let k=0;k<n;k++){
+    let b=PI*(j/r-.5),u=2*PI*k/n,X=w*cos(b)*cos(u),Y=h*sin(b);
+    m.v.push(x+X*ct-Y*st,y+X*st+Y*ct,z+d*cos(b)*sin(u))
+   }
+   m.smooth.push(a,m.v.length/3);
+   for(let j=0;j<r;j++)for(let k=0;k<n;k++){
+    let v=a+j*n+k,t=a+j*n+(k+1)%n;
+    m.f.push(v,v+n,t,t,v+n,t+n);m.c.push(color,color)
+   }
+  }
+  function stroke(x,y,z,X,Y,c=ink,h=.014){
+   dot((X+x)*.5,(Y+y)*.5,z,.009+Math.hypot(X-x,Y-y)/2,h,.015,c,Math.atan2(Y-y,X-x))
+  }
+  for(let d of [-1,1]){
+   const x=.173*d,h=.399,z=.427;
+   dot(.296*d,.321,.377,id==='kiss'?.106:.079,.048,.039,peach);
+   for(let k of [-1,1])dot(.285*d+.017*k,.323,.418,.005,.013,.005,0xffccbd,-.45);
+   if(id==='dizzy'){
+    for(let k=0;k<13;k++){
+     let a=k*.7,b=a+.76,r=.008+.0055*k;
+     stroke(x+cos(a)*r,h+sin(a)*r,.445,x+cos(b)*(r+.006),h+sin(b)*(r+.006),ink,.011)
+    }
+   }else if(id==='giggle'||id==='squint'){
+    for(let side of [-1,1])stroke(x-.055*d,h,.44,x+.057*d,h+.05*side,ink,.017);
+    if(id==='giggle')dot(.266*d,.362,.419,.02,.029,.015,0x93f6ff)
+   }else if(id==='curious'||id==='proud'){
+    const big=id==='curious'&&d<0;
+    dot(x,h,z,big?.069:.047,big?.085:.054,.041);
+    dot(x-.018,h+.022,.465,big?.025:.016,big?.025:.016,.01,milk);
+    dot(x+.013,h-.025,.467,.009,.009,.006,0xffc97d);
+    stroke(x-.045*d,big?.502:.47,.402,x+.048*d,big?.534:.501)
+   }else{
+    const m=id==='tune'?-.036:.028;
+    for(let side of [-1,1])stroke(x,h,.439,x+.067*side,h+m);
+    if(id==='kiss')dot(x,.463,.396,.024,.009,.011,ink,d*.26)
+   }
+  }
+  if(id==='kiss'){
+   for(let d of [-1,1])dot(0,.311+d*.019,.478,.038,.017,.012,ink,-d*.45)
+  }else if(id==='giggle'||id==='yawn'||id==='tune'){
+   const w=id==='giggle'?.119:id==='tune'?.052:.069,h=id==='yawn'?.085:.055;
+   dot(0,.296,.47,w,h,.024);
+   dot(0,.296-h*.5,.493,w*.683,h*.43,.009,peach);
+   if(id==='giggle')dot(0,.329,.496,.066,.014,.007,milk)
+  }else if(id==='curious')dot(.027,.31,.476,.029,.027,.018);
+  else if(id==='proud')for(let d of [-1,1]){
+   stroke(0,.317,.48,d*.045,.291);stroke(d*.045,.291,.478,d*.091,.319)
+  }else for(let i=0;i<4;i++)stroke((i-2)*.039,.293+i%2*.031,.48,(i-1)*.039,.293+(1-i%2)*.031);
+  db[id]=m;build(m)
+ }
+}
+buildFaces();
+
+// Touch games run locally. Only the successful care action is committed by the host.
+const keepsakeHints=['轻摸头顶','轻点脸颊两侧','在身上左右来回揉','按住向上拨','按住不动一秒','邀请伙伴一起玩','唱完一段小调','点破五颗泡泡'];
+const sealFaces=['bashful','kiss','giggle','dizzy','adore','wink','tune','proud'];
+const sealIcons=['✿','♥','✧','↻','♡','∞','♫','◉'];
+const likes=['翻跟头','追泡泡','挠痒痒','对唱','抱抱','脸颊亲亲'];
+const tunes=[[0,1,2],[1,0,2],[2,2,0],[2,1,0],[0,2,1],[1,2,1]];
+const syllables=['哆','咪','嗦'],chimes=[392,494,587.33];
+let mini=null,tryFace=null;
+const collected=p=>p.stamps?.filter(Boolean).length||0;
+const roomGame=()=>['echo','pop','album'].includes(screen);
+function pearl(x,y,z,r,a){
+ if(r<.003)return;
+ put('blob',x,y,z,0,r,0x94daff);
+ put('blob',x+sin(a)*r*.83-cos(a)*r*.35,y+r*.39,z+cos(a)*r*.83+sin(a)*r*.35,0,r*.229,0xfffbfb);
+ put('blob',x+sin(a)*r*.87+cos(a)*r*.34,y-r*.32,z+cos(a)*r*.87-sin(a)*r*.34,0,[r*.3,r*.111,r*.18],0xffc7e0)
+}
+function starCrown(p,x,y,z,turn,dim,lean,q){
+ if(!p.garland)return;
+ const [u,h]=dim;
+ for(let n=0;n<10;n++){
+  let a=n*.2*PI,r=.34*u,c=n%2?0xffeca0:0xff94ba;
+  const X=x+sin(a+turn)*r+cos(turn)*lean*h*.56,Z=z+cos(a+turn)*r-sin(turn)*lean*h*.56;
+  put('starFx',X,y+h*(.653+.021*cos(2*a)),Z,a+turn,.087*u,c,q,0,n*.38);
+  put('blob',X+.044*u*sin(a+turn),y+h*(.66+.021*cos(2*a)),Z+.044*u*cos(a+turn),0,.027*u,0xfffcf3,q)
+ }
+}
+function motionFor(i,t){
+ let b=0,y=0,a=0,lean=0,emit='',r=responsePose;
+ if(!r||r.i!==i)return {b,y,a,lean,emit};
+ let f=t-r.start;
+ if(f<0||f>2.9)return {b,y,a,lean,emit};
+ let u=clamp(f/2.9,0,1),w=sin(PI*u),k=r.kind;
+ if(k==='tickle'){lean=.26*sin(f*19)*w;b=.135*cos(f*26)*w;y=.088*abs(sin(f*11))*w;emit='starFx'}
+ if(k==='kiss'||k==='cuddle'){
+  b=-w*.125;lean=.163*sin(3*f)*w;emit='heartFx'
+ }
+ if(k==='spin'){
+  const h=clamp((f-.09)/.72,0,1);
+  a=gentle?.24*sin(h*2*PI):2*PI*h*h*(3-2*h);
+  lean=.227*sin(f*10)*w;emit='starFx'
+ }
+ if(k==='bath'){lean=w*.167*sin(f*29);b=-.138*w*abs(sin(f*11))}
+ if(k==='echo'||k==='pop'){y=.138*w*abs(sin(f*6));lean=.169*w*sin(f*6);emit=k==='echo'?'music':'starFx'}
+ if(k==='talk')lean=.204*w*sin(f*3);
+ return {b:b*motion,y:y*motion,a,lean:lean*motion,emit}
+}
+function replyArt(style,x,y,z,s,t){
+ if(!style.emit)return;
+ let f=t-responsePose.start;
+ for(let j=0;j<4;j++){
+  let u=(f-j*.27)/1.85;
+  if(u<=0||u>=1)continue;
+  const d=j%2?1:-1;
+  put(style.emit,x+s*d*(.48+.13*sin(6*u)),y+s*(.36+.83*u),z+.17*s,cam.a,.113*s*sin(u*PI),style.emit==='music'?0x53ced6:0,0,0,d*u)
+ }
+}
+function playPanel(p){
+ if(screen==='album'){
+  const n=collected(p);
+  let body='<div class="stampGrid">'+memoryKinds.map((k,i)=>{
+   const day=p.stamps?.[i];
+   return '<button class="seal '+(day?'earned':'')+'" data-c="seal:'+i+'"><b>'+sealIcons[i]+'</b>'+memoryTitles[i]+'<small>'+(day?'第 '+day+' 天':'未收集')+'</small></button>'
+  }).join('')+'</div>';
+  shell(esc(p.name)+'的贴纸册　'+n+'/8',body+muted('点亮的贴纸可以回看表情，点灰色贴纸查看玩法。集齐后得到专属星花冠。'),n===8?btn('garland',p.garland?'收起星花冠':'戴上星花冠','primary'):btn('back','继续陪伴','primary'),'最喜欢'+likes[p.trait]+' · 每只团子都有自己的收藏');return
+ }
+ if(!mini||mini.i!==pid||mini.kind!==screen)return;
+ let m=mini,done=m.done;
+ if(screen==='echo'){
+  let score='<div class="phrase">'+m.seq.map((v,k)=>'<i id="note'+k+'" class="n'+v+(k<m.hit?' yes':'')+'">'+syllables[v]+'</i>').join('')+'</div>';
+  let keys='<div class="keys">'+syllables.map((v,k)=>'<button data-c="note:'+k+'" class="n'+k+'">'+v+'<small>'+['低','中','高'][k]+'</small></button>').join('')+'</div>';
+  shell('一起唱小调',score+(done?noteBox('小小合唱团，今天也配合得刚好！'):keys),done?btn('echo','再来一段','primary')+btn('back','回去抱抱'):btn('listen','再听一遍','warm')+btn('freeSong','换首小调'),'听团子唱，再按上方的顺序点琴键。')
+ }else{
+  let score='<div class="drops">'+Array.from({length:5},(_,j)=>'<i class="'+(j<m.hit?'burst':'')+'">'+(j<m.hit?'✦':'')+'</i>').join('')+'</div>';
+  shell('追泡泡　'+m.hit+' / 5',score+noteBox(done?'最后一颗变成了闪闪的小星星。':'点画面里的彩色泡泡，团子会跟着你的手指转头。慢慢来，不限时间。'),done?btn('pop','再玩一次','primary')+btn('back','回去抱抱'):btn('back','回到陪伴'));
+  if(!done){
+   let deck=document.createElement('div');deck.id='popDeck';
+   for(let j=0;j<5;j++)if(!m.gone[j]){
+    let b=document.createElement('button');
+    b.setAttribute('aria-label','泡泡 '+(j+1));b.dataset.c='bubble:'+j;
+    b.className='pearl color'+j;
+    b.style.cssText='left:'+m.points[j][0]+'%;top:'+m.points[j][1]+'%;animation-delay:-'+(j*.56)+'s';deck.append(b)
+   }
+   $('sheet').append(deck)
+  }
+ }
+}
+function newActivity(k){
+ let p=S.pets[pid],seq=tunes[p.trait].slice();
+ if(p.stamps?.[6])seq.push(floor(Math.random()*3));
+ if(mini?.i===pid&&mini.kind===k&&k==='echo')seq=seq.map((n,i)=>mod(1+(mini.seq[i]??n),3));
+ mini={kind:k,i:pid,seq,gone:[],hit:0,done:false,play:0,note:-1,until:0,look:0,
+ points:[[13,39],[31,18],[51,74],[72,18],[87,43]].map(([x,y])=>[x,y+8*Math.random()])};
+ open(k);
+ if(k==='echo')demo()
+}
+function singKey(m,v,index){
+ m.note=v;m.until=performance.now()+425;
+ ding(chimes[v]);ripple(pid,tick,.5);
+ const n=$('note'+index);if(n)n.animate?.([{transform:'translateY(-7px) scale(1.17)'},{transform:'none'}],{duration:414})
+}
+function demo(){
+ let m=mini;if(!m||screen!=='echo'||m.done)return;
+ let generation=++m.play;
+ m.hit=0;reply='听我唱一遍，也可以直接跟着弹。';renderUI();
+ m.seq.forEach((v,i)=>setTimeout(()=>{
+  if(mini!==m||m.play!==generation||screen!=='echo')return;
+  singKey(m,v,i);
+  if(i===m.seq.length-1){const tag=document.querySelector('.roomLabel');if(tag)tag.textContent='轮到你啦！'}
+ },i*630+120))
+}
+function miniInput(k,i){
+ let m=mini;
+ if(!m||m.done||m.i!==pid||m.kind!==screen)return;
+ if(k==='note'&&screen==='echo'&&int(i,0,2)){
+  m.play++;singKey(m,i,m.hit);
+  if(i!==m.seq[m.hit]){reply='再试一下「'+syllables[m.seq[m.hit]]+'」，前面的音都算数。';m.miss=true;renderUI();return}
+  m.miss=false;m.hit++;reply='对啦！再来一个。'
+ }else if(k==='bubble'&&screen==='pop'&&int(i,0,4)&&!m.gone[i]){
+  m.gone[i]=true;m.hit++;m.look=(m.points[i][0]-50)/55;m.until=performance.now()+640;
+  ripple(pid,tick,.65);ding(500+m.hit*66);reply=['啪！','好快呀！','左边还是右边？','还剩一颗！','全接住啦！'][m.hit-1];
+  const b=document.querySelector('[data-c="bubble:'+i+'"]');if(b){
+   const bounds=b.getBoundingClientRect();
+   for(let j=0;j<7;j++){
+    let spark=document.createElement('i');spark.className='dropSpark';spark.textContent=j%2?'✦':'·';
+    spark.style.left=bounds.left+bounds.width/2+'px';spark.style.top=bounds.top+bounds.height/2+'px';
+    $('fx').append(spark);
+    const a=2*j*PI/7;
+    spark.animate?.([{transform:'translate(0,0)'},{transform:'translate('+cos(a)*48+'px,'+sin(a)*48+'px)',opacity:0}],450);
+    setTimeout(()=>spark.remove(),470)
+   }
+  }
+ }else return;
+ if(m.hit===(k==='bubble'?5:m.seq.length)){
+  m.done=true;reply='太棒啦！';care(screen)
+ }
+ renderUI()
+}
+function readSeal(i){
+ let p=S.pets[pid];if(!int(i,0,7)||screen!=='album')return;
+ if(p.stamps?.[i]){
+  tryFace={i:pid,face:sealFaces[i],until:tick+3.25};
+  reply=memoryTitles[i]+' · 第 '+p.stamps[i]+' 天，和你一起解锁';ding();ripple(pid,tick,.45)
+ }else reply=keepsakeHints[i];
+ renderUI()
+}
+function playFace(t){
+ if(screen==='album'&&tryFace?.i===pid&&t<tryFace.until)return tryFace.face;
+ if(!mini||mini.kind!==screen||mini.done)return '';
+ if(screen==='pop')return performance.now()<mini.until?'giggle':'curious';
+ if(screen==='echo')return performance.now()<mini.until?(mini.miss?'squint':'tune'):'proud';
+ return ''
+}
+
 const iconPaths={
  menu:'M5 8h22M5 16h22M5 24h22',center:'M4 11V4h7M21 4h7v7M28 21v7h-7M11 28H4v-7 M22 16a6 6 0 11-12 0 6 6 0 0112 0',
  rotate:'M5 13a11 11 0 11.5 8M5 5v8h8',
@@ -1734,7 +2038,7 @@ function littleGarden(t,meal){
  }
 }
 function picnicCharacter(t,p){
- const meal=screen==='feed',live=!!homeOf(S,pid)&&!['dress','feed','adopt'].includes(screen);
+ const meal=screen==='feed',live=!roomGame()&&!!homeOf(S,pid)&&!['dress','feed','adopt'].includes(screen);
  const visit=live&&screen==='pet'&&p.friend>=0&&S.pets[p.friend]&&!p.marks.includes('nap');
  const stamp=islandNow()/1000,elapsed=mod(stamp,20);
  const act=visit?floor(randomSeries((p.visitSeed||0)^floor(stamp/20))()*games.length):0;
@@ -1761,6 +2065,7 @@ function picnicCharacter(t,p){
  if(bite)lift=.128*abs(sin(f*PI*3));
  let x=live?-.428:0,z=live?.576:.17,y=live?.12:meal?.347:['adopt','dress'].includes(screen)?.405:.302;
  let scale=live?1.4:meal?2.34:2.04;
+ const motionBeat=motionFor(pid,t);
  let turn=cam.a+(eager?clamp((snack.x/innerWidth-.5)*1.054,-.4,.4):sin(t*.83)*.093);
  if(visit&&f>1){turn=.914+duet.twist;lift=duet.y;x+=.24*duet.lean}
  if(!meal&&['pet','talk','play','visit'].includes(screen)&&(!live||p.friend<0)&&f>1)turn=sin(t*.81+pid)*.664;
@@ -1768,10 +2073,24 @@ function picnicCharacter(t,p){
  if(bite)sway+=.108*sin(f*PI*9)*(1-f);
  if(eager){sway=.032*sin(t*7);lift=snack.near?.128:.052}
  lift+=wave.y*scale;sway+=wave.b;
- const state=squeeze?.i===pid?'blink':eager&&snack.near?'eager':eager?'spark':responseFace(p,pid,t,r)||
-  (visit?duet.expression:screen==='play'?'spark':screen==='talk'&&f>=1?'wow':feeling(p,pid,t));
+ let leaning=wave.lean;
+ if(!meal&&['pet','play','talk','pop','echo','album'].includes(screen)){
+  if(!visit&&screen==='pet'&&f>1.65){turn=cam.a+.26*sin(t*.76+pid);leaning+=motion*.057*sin(t*2.4+pid)}
+  if(roomGame())turn=cam.a+.075*sin(t*2);
+  if(screen==='pop'&&mini)turn+=mini.look*.69*clamp((mini.until-performance.now()+490)/560,0,1);
+  if(screen==='echo'&&mini&&performance.now()<mini.until){
+   let d=mini.note-1;leaning+=motion*d*.166;
+   put('music',x+d*.95,y+scale*1.01,z,0,.21,[0xff7499,0x4ec490,0xffb632][mini.note])
+  }
+  if(!tryFace||screen!=='album'){
+   turn+=motionBeat.a;lift+=motionBeat.y*scale;sway+=motionBeat.b;leaning+=motionBeat.lean;
+   replyArt(motionBeat,x,y+lift,z,scale,t)
+  }
+ }
+ const state=playFace(t)||(squeeze?.i===pid?(squeeze.swipes?'giggle':t-squeeze.start>.74?'bashful':'squint'):eager&&snack.near?'eager':eager?'spark':responseFace(p,pid,t,r)||
+  (visit?duet.expression:screen==='play'?'spark':screen==='talk'&&f>=1?'wow':feeling(p,pid,t)));
  shadow(x,z,scale*.472*(1-min(.255,lift*.369)),y-.018);
- look(p,x,y+lift,z,turn,scale,pickMap.push({pet:pid})-1,sway,state,wave.lean);
+ look(p,x,y+lift,z,turn,scale,pickMap.push({pet:pid})-1,sway,state,leaning);
  if(screen==='pet'){let [cx,cy]=point(x,y+lift+.38*scale,z+.11*scale),u=scale*innerWidth/cam.w;touchZone={i:pid,cx,cy,rx:.58*u,ry:.54*u}}
  if(meal){
   let [mx,my]=point(x,y+lift+.31*scale*(1+sway),z+.47*scale);
@@ -1903,6 +2222,7 @@ const landNames=['海水','草地','土径','石板','红砖','木板','嫩草',
 function toast(str){if(!str)return;let t=$('toast');t.textContent=str;t.className='show';clearTimeout(toastId);toastId=setTimeout(()=>t.className='',2350)}
 window.toast=toast;
 function open(key){
+ if(mini&&key!==mini.kind)mini=null;
  screen=key;reply='';dragged=null;$('drag').hidden=true;
  if(roomMode()){$('toast').className='';clearTimeout(toastId)}
  if(key==='adopt'){pid=S.pets.length;draft=pet(pid,friends[pid],pid%6);newName=draft.name}
@@ -1910,12 +2230,12 @@ function open(key){
  else draft=null;
  renderUI()
 }
-function close(){draft=null;screen='';reply='';editingPalette=false;renderUI()}
+function close(){mini=null;tryFace=null;draft=null;screen='';reply='';editingPalette=false;renderUI()}
 function showPet(i){if(!S.pets[i])return;pid=i;open('pet')}
 function backAction(){
  if(guest&&!online)return false;
  if(screen==='outing'){open('buddies');return true}
- if(['buddies','dress','housing','play','talk','feed','visit'].includes(screen)){open('pet');return true}
+ if(roomGame()||['buddies','dress','housing','play','talk','feed','visit'].includes(screen)){open('pet');return true}
  if(screen){close();return true}
  if(watch){watch=false;renderUI();return true}
  if(editing){if(plan||selected||gridPoint){clearPlan();renderUI()}else setEdit(false);return true}
@@ -1926,8 +2246,8 @@ window.backAction=backAction;
 function shell(name,content,footer='',sub=''){
  let is=roomMode(),panel=$('sheet'),old=panel.querySelector('.scroll'),offset=old&&screenStamp===screen?old.scrollTop:0;
  panel.className='dim'+(is?' room':'')+(screen==='feed'?' serving':'');
- let nested=['buddies','outing','dress','housing','feed','talk','visit','play'].includes(screen);
- panel.innerHTML=(is?'<div class="roomLabel">'+esc(reply||({buddies:'想邀谁一起玩？',outing:'来一起玩吧！',pet:'按住揉一揉，松手看它弹起来',adopt:'我的第一颗小小愿望',housing:'布置自己的房间',dress:'换装预览 · 保存后同步',play:'一起接球吧',visit:'邀请小伙伴',feed:pMealGreeting(),talk:'听听它怎么说'})[screen])+'</div>':'')+
+ let nested=roomGame()||['buddies','outing','dress','housing','feed','talk','visit','play'].includes(screen);
+ panel.innerHTML=(is?'<div class="roomLabel">'+esc(reply||({buddies:'想邀谁一起玩？',outing:'来一起玩吧！',album:'点一点贴纸，看看那时的表情',echo:'跟我一起唱吧！',pop:'小心泡泡飞走啦！',pet:'点脸颊 · 左右挠痒 · 长按抱抱 · 上拨转圈',adopt:'我的第一颗小小愿望',housing:'布置自己的房间',dress:'换装预览 · 保存后同步',play:'一起接球吧',visit:'邀请小伙伴',feed:pMealGreeting(),talk:'听听它怎么说'})[screen])+'</div>':'')+
  '<section class="modal">'+(is?'':panelScene())+'<div class="bar">'+(nested?ib('back','back','返回'):'')+'<div class="grow"><h2>'+name+'</h2>'+muted(sub)+'</div>'+(screen==='join'?'':ib('close','end','关闭'))+'</div><div class="scroll">'+content+'</div>'+(footer?'<div class="sticky">'+footer+'</div>':'')+'</section>';
  screenStamp=screen;panel.querySelector('.scroll').scrollTop=offset
 }
@@ -1988,12 +2308,14 @@ function petPanel(){
  if(screen==='buddies'||screen==='outing')return friendsPanel();
  let p=S.pets[pid],name=p&&esc(p.name),h=homeOf(S,pid);
  switch(screen){
+ case 'album':case 'pop':case 'echo':return playPanel(p);
  case 'pet':
   let ask=!p.marks.includes('wish')?'今日心愿　'+wishLines[wishIndex(p)]:p.food<45?'肚子在咕咕叫，想吃'+names[p.trait]+'。':!h?'想在岛上有间自己的小屋，你会选哪里呀？':p.joy<60?'今天一起玩接球吧。':p.love>=12?'我认得你的脚步声！':'你记得我的心愿，谢谢你！';
   shell(name+'　'+tag(stage(p)),meters(p)+'<div class="quote">'+esc(reply||ask)+'</div>'+
+   '<div class="memoryRow">'+btn('echo','<b>♫</b> 唱小调')+btn('pop','<b>◌</b> 追泡泡')+btn('album','<b>✿</b> 贴纸 '+collected(p)+'/8')+'</div>'+
    opts(btn('petting','摸摸'),btn('talk','聊天'),btn('feed',foodPic(p.trait)+'喂食','warm mealButton'),btn('wash','洗澡'),btn('play','接球'))+
    opts(btn('buddies',icon('pair')+'找伙伴','pals'),btn('dress','自由换装','primary'),btn('home:'+pid,h?'搬家':'为它盖家','warm'),h?btn('housing','布置房间'):'',h?btn('visit','邀请串门'):'',h?btn('nap','小睡两分钟'):'',btn('spot','选玩耍地点'))+
-   muted('长大条件为亲密 12 且满 1 天，再到亲密 42 且满 4 天。它最爱吃'+names[p.trait]+'。'),'',types[p.trait]+'　·　相伴 '+p.age+' 天　·　'+(h?db[h.k].name:'还没有家'));break;
+   muted('长大条件为亲密 12 且满 1 天，再到亲密 42 且满 4 天。它最爱吃'+names[p.trait]+'。'),'',types[p.trait]+' · 喜欢'+likes[p.trait]+' · 相伴 '+p.age+' 天　·　'+(h?db[h.k].name:'还没有家'));break;
  case 'talk':{let q=conversation(p);shell('和'+name+'说话','<div class="quote">'+esc(reply||q[0])+'</div>'+opts(btn('say:0',q[1],'primary'),btn('say:1',q[2]))+muted('今天的陪伴会记进小岛手记。'));break}
  case 'feed':shell(name+'的野餐盘',tray(p));break;
  case 'visit':shell('邀请朋友来家里',S.pets.map((q,i)=>i===pid?'':row(esc(q.name),btn('invite:'+i,p.friend===i?'已到访':'来串门','primary',p.friend===i),face(q))).join(''));break;
@@ -2036,7 +2358,7 @@ function renderUI(){
  case 'join':shell('登上朋友的小岛',noteBox('请连接房主所在的 Wi-Fi。让房主保持游戏在前台，在这里填入对方屏幕上的六位房间码。')+'<input inputmode="numeric" autocomplete="off" id="pin" maxlength="6" placeholder="六位房间码">'+btn('join','加入房间','primary block')+muted('每座岛限两位玩家，访客不覆盖个人存档。'));break;
  case 'progressCode':shell('恢复小岛存档',noteBox('粘贴之前复制的小岛存档，检查后再确认载入。')+'<textarea id="progressCode" rows="5" maxlength="500000" placeholder="在这里粘贴存档"></textarea>',btn('close','取消')+btn('restoreCode','检查存档','primary'));break;
  case 'menu':shell('啵啵岛 · 双人小岛',noteBox('第 '+S.day+' 天 · '+S.pets.length+' 只团子 · '+S.land.filter(Boolean).length+' 块陆地。'+(guest?'进度由房主保存。':saved?'已启用本机自动保存。':'自动保存不可用。'))+opts(btn('help','玩法指南','primary'),btn('team','双人合作'),btn('sound','音效 '+(sound?'开':'关')),btn('watch','观景模式'),btn('almanac','天气与动态','warm'))+opts(btn('journal','小岛手记'),btn('dew','露珠井'),btn('pair','团子合力'))+(!guest?opts(btn('save',inUniverse&&bridge?'复制存档':'导出存档'),btn('load',inUniverse&&bridge?'粘贴存档':'导入存档','',!!room||localDuo)):'')+(inUniverse?btn('universe','返回我们的小小宇宙','primary block'):'')+muted('双人小岛使用独立存档。双人房间内由房主保管小岛。'));break;
- case 'help':shell('在岛上过一天',noteBox('开局只有两只团子，先点上方的安家计划，选择屋主和房型，再在地面点一处绿色位置确认。红色代表还要填地或挪走物件。')+title('摸摸它，陪它成长')+'在伙伴里点「喂食」，按住餐盘中的食物，拖到团子身上，等它张嘴再松手。红心表示喜欢。按住团子上下揉一揉，松手就会弹起来。还可以摸头、聊天、接球、洗澡和换装。每只都能有一个家，住下后能换床单和墙色，邀请朋友来玩。拖一只团子到另一只身上，或点「找伙伴」。它们会随机决定聊天、抛球、跳舞、贴贴、合唱或玩发条鸭。点「岛况」能找到正在读书、钓鱼、哼歌和玩玩具的团子。'+title('动手种田')+'拖镰刀到成熟的作物，拖种子到空田，拖水壶到未浇水的幼苗。也可点工具再点田。点种子袋可换种子。浇水后 10～30 分钟成熟，离线也计时。雨雪能自动浇水。没有体力限制。'+title('一格一格造岛')+'新铺的地形默认自动连接，金色预览代表补出的草地。关闭「自动连地」就能单独建岛。点「连接全岛」为所有分离的陆地补路，可以撤销。用海水挖水道。建筑和家具占据完整格子。点击已有物件可搬动、转向、改色。长按拖动地面扩建。两指移动或捏合，单指拖空地转镜头。右上角准星让镜头回正。'+title('双人生活')+'两人可以分工建房、浇水、种植和照顾团子。小岛昼夜跟随房主的现实时间，撤销针对全岛最近一步布置。',btn('close','去试试','primary'));break;
+ case 'help':shell('在岛上过一天',noteBox('开局只有两只团子，先点上方的安家计划，选择屋主和房型，再在地面点一处绿色位置确认。红色代表还要填地或挪走物件。')+title('摸摸它，陪它成长')+'在伙伴里点「喂食」，按住餐盘中的食物，拖到团子身上，等它张嘴再松手。红心表示喜欢。轻点脸颊、来回挠痒、向上拨动或按住一秒，看看不同反应。试试唱小调、追泡泡，点贴纸册就能看到提示，集齐八张贴纸获得星花冠。还可以摸头、聊天、接球、洗澡和换装。每只都能有一个家，住下后能换床单和墙色，邀请朋友来玩。拖一只团子到另一只身上，或点「找伙伴」。它们会随机决定聊天、抛球、跳舞、贴贴、合唱或玩发条鸭。点「岛况」能找到正在读书、钓鱼、哼歌和玩玩具的团子。'+title('动手种田')+'拖镰刀到成熟的作物，拖种子到空田，拖水壶到未浇水的幼苗。也可点工具再点田。点种子袋可换种子。浇水后 10～30 分钟成熟，离线也计时。雨雪能自动浇水。没有体力限制。'+title('一格一格造岛')+'新铺的地形默认自动连接，金色预览代表补出的草地。关闭「自动连地」就能单独建岛。点「连接全岛」为所有分离的陆地补路，可以撤销。用海水挖水道。建筑和家具占据完整格子。点击已有物件可搬动、转向、改色。长按拖动地面扩建。两指移动或捏合，单指拖空地转镜头。右上角准星让镜头回正。'+title('双人生活')+'两人可以分工建房、浇水、种植和照顾团子。小岛昼夜跟随房主的现实时间，撤销针对全岛最近一步布置。',btn('close','去试试','primary'));break;
  case 'pets':case 'owners':{
  let home=screen==='owners';
  shell(home?'选一位屋主':'岛上的伙伴',(!home&&S.meeting?btn('watchPair','再看一次 · '+games[S.meeting.mode],'pals block'):'')+S.pets.map((p,i)=>row(esc(p.name)+'　'+tag(stage(p))+muted((homeOf(S,i)?'已入住':'等待小家')+' · 亲密 '+p.love+' · 饱食 '+p.food),btn((home?'home:':'pet:')+i,home?homeOf(S,i)?'搬家':'盖家':'陪伴','primary'),face(p))).join('')+(!home?opts(btn('adopt','领养新团子','warm',S.pets.length>=10),btn('pair','团子合力','',S.pair),btn('owners','安排住房')):''),'','每只团子都有自己的衣柜和小屋');break}
@@ -2074,7 +2396,9 @@ function receive(e){
    if(['care','spot','adopt','dress'].includes(e.op)&&e.kind!=='nap')ripple(e.i,tick,e.kind==='feed'?.64:.94);
    if(e.op==='care')responsePose={i:e.i,kind:e.kind,j:e.j,start:tick}
   }
-  if(e.kind==='feed'&&screen==='feed'&&pid===e.i)eatMotion(e);
+  if(e.op==='care'&&['tickle','spin','cuddle','kiss','echo','pop'].includes(e.kind)){
+   const no=memoryKinds.indexOf(e.kind);if(sound)ding(352+no*27)
+  }else if(e.kind==='feed'&&screen==='feed'&&pid===e.i)eatMotion(e);
   else if(e.effect){flash(e);ding(e.effect==='water'?690:554)}
   if(e.msg){
     if(roomMode()&&e.i===pid&&e.op==='care')reply=e.msg;
@@ -2156,6 +2480,13 @@ function cmd(code){
  case 'buddies':open('buddies');break;
  case 'together':request({op:'together',i:pid,j:i});break;
  case 'watchPair':if(S.meeting){pid=S.meeting.i;outingPartner=S.meeting.j;outingMode=S.meeting.mode;open('outing')}break;
+ case 'album':tryFace=null;open('album');break;
+ case 'seal':readSeal(i);break;
+ case 'garland':request({op:'garland',i:pid});break;
+ case 'echo':case 'pop':newActivity(k);break;
+ case 'listen':demo();break;
+ case 'freeSong':newActivity('echo');break;
+ case 'note':case 'bubble':miniInput(k,i);break;
  case 'petting':care('pet');break;
  case 'wash':care('bath');break;
  case 'nap':care('nap');break;
@@ -2166,7 +2497,7 @@ function cmd(code){
   if(abs(ball.left+ball.width/2-area.left-area.width/2)<area.width*.118){
    if(screen==='play'){screen='pet';care('play');renderUI()}
   }else toast('差一点，再试一次！');break}
- case 'opt':draft[v]=+w;renderUI();break;
+ case 'opt':if(v==='hat')draft.garland=false;draft[v]=+w;renderUI();break;
  case 'color':if(v==='tint')plan.tint=+w;else draft[v]=+w;renderUI();break;
  case 'keepLook':{
   if(!newName.trim())return toast('先给它起个名字吧');
@@ -2284,7 +2615,7 @@ el.addEventListener('pointerdown',e=>{
  gesture={u,v,hit,i:hit?.pet,kind,pos,origin:[...pos],camera:{...cam},moved:false};if(kind==='paint')stamp(...pos)
 });
 el.addEventListener('pointermove',e=>{
- if(squeeze?.id===e.pointerId){squeeze.dx=e.clientX-squeeze.x;squeeze.dy=e.clientY-squeeze.y;return}
+ if(squeeze?.id===e.pointerId){squeeze.dx=e.clientX-squeeze.x;squeeze.dy=e.clientY-squeeze.y;const s=squeeze,d=s.dx-s.anchor;if(abs(d)>.24*s.rx){if(s.dir&&Math.sign(d)!==s.dir)s.swipes++;s.dir=Math.sign(d);s.anchor=s.dx}return}
  if(!pointers.has(e.pointerId))return;
  let [u,v]=xy(e);pointers.set(e.pointerId,[u,v]);
  if(pointers.size>1){

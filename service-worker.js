@@ -1,4 +1,4 @@
-const CACHE_NAME = "xiohu-works-v9";
+const CACHE_NAME = "xiohu-works-v10";
 const APP_SHELL = [
     "./admin.html",
     "./css/admin.css",
